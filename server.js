@@ -1,0 +1,8 @@
+import express from 'express';
+const app=express();app.use(express.json({limit:'1mb'}));
+const PORT=process.env.PORT||8080;
+const BASE=process.env.OPENROUTER_BASE_URL||'https://openrouter.ai/api/v1';
+const MODEL=process.env.OPENROUTER_MODEL||'openrouter/free';
+app.get('/',(_,res)=>res.type('html').send(`<!doctype html><html><body style="font-family:system-ui;max-width:880px;margin:40px auto"><h1>Spec2Test Oracle</h1><p>Turn a product spec into edge-case tests + red-team prompts.</p><textarea id=t style="width:100%;height:180px"></textarea><br/><button onclick='go()'>Generate tests</button><pre id=o></pre><script>async function go(){const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({spec:document.getElementById('t').value})});const j=await r.json();document.getElementById('o').textContent=j.output||j.error;}</script></body></html>`));
+app.post('/api/generate',async(req,res)=>{try{const spec=(req.body?.spec||'').slice(0,8000);if(!spec)return res.status(400).json({error:'spec required'});const prompt=`Convert this product spec into markdown with: 1) happy-path tests 2) edge cases 3) adversarial prompts 4) abuse scenarios.\n\nSpec:\n${spec}`;const r=await fetch(`${BASE}/chat/completions`,{method:'POST',headers:{Authorization:`Bearer ${process.env.OPENROUTER_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({model:MODEL,messages:[{role:'user',content:prompt}]})});const d=await r.json();res.json({model:MODEL,output:d?.choices?.[0]?.message?.content||JSON.stringify(d).slice(0,1200)});}catch(e){res.status(500).json({error:String(e)})}});
+app.listen(PORT);
